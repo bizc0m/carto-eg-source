@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cartographie critique — Écosystème de la gauche, intergroupes & conflictualité documentée</title>
+<meta name="description" content="Cartographie analytique de l'écosystème de la gauche française (2010-2026, sources ouvertes) : indice de gravité, proximité avec les intergroupes, niveaux de preuve. Indices analytiques, non judiciaires. Proximité ≠ culpabilité." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%230a0a08'/><circle cx='16' cy='16' r='9' fill='none' stroke='%23f4c20d' stroke-width='2'/><circle cx='16' cy='16' r='3' fill='%23e23b2e'/><line x1='16' y1='2' x2='16' y2='30' stroke='%232fd0d6' stroke-width='1.5'/></svg>" />
+<link rel="stylesheet" href="style.css" />
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+</head>
+<body>
+<div class="app">
+
+  <!-- ========== HEADER ========== -->
+  <header class="head">
+    <div class="brand">
+      <!-- LOGO SVG inline personnalisé : viseur/cible de cartographie critique -->
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-label="Logo Cartographie critique" role="img">
+        <rect x="0.5" y="0.5" width="39" height="39" stroke="#3a3526"/>
+        <circle cx="20" cy="20" r="14" stroke="#f4c20d" stroke-width="1.6" fill="none"/>
+        <circle cx="20" cy="20" r="8" stroke="#2fd0d6" stroke-width="1.4" fill="none"/>
+        <circle cx="20" cy="20" r="2.6" fill="#e23b2e"/>
+        <line x1="20" y1="2" x2="20" y2="38" stroke="#f2ead6" stroke-width="0.8" opacity="0.65"/>
+        <line x1="2" y1="20" x2="38" y2="20" stroke="#f2ead6" stroke-width="0.8" opacity="0.65"/>
+        <circle cx="31" cy="11" r="1.8" fill="#d65bbf"/>
+        <circle cx="10" cy="29" r="1.8" fill="#6fce5a"/>
+      </svg>
+      <div class="brand-txt">
+        <h1>Cartographie critique</h1>
+        <div class="sub">Gauche · intergroupes · conflictualité documentée</div>
+      </div>
+    </div>
+    <div class="head-spacer"></div>
+    <div class="mode-switch" role="group" aria-label="Mode de vue">
+      <button id="mode-eco" aria-pressed="true">Vue écosystème</button>
+      <button id="mode-risk" aria-pressed="false">Vue risques documentés</button>
+    </div>
+    <div class="head-actions">
+      <button class="btn" id="export-json">⬇ JSON</button>
+      <button class="btn" id="export-svg">⬇ SVG</button>
+      <button class="btn" id="export-png">⬇ PNG</button>
+    </div>
+  </header>
+
+  <!-- ========== LEFT : FILTRES ========== -->
+  <aside class="left" aria-label="Filtres">
+    <h2 class="panel-title">Filtres &amp; signalétique</h2>
+
+    <div class="fieldset">
+      <label class="legend" for="search">Recherche</label>
+      <input class="search-box" id="search" type="search" placeholder="Nom d'un nœud…" autocomplete="off" aria-label="Recherche par nom de nœud" />
+    </div>
+
+    <div class="fieldset">
+      <div class="range-row">
+        <label for="sev-min">Indice de gravité ≥ <b id="sev-val">0</b></label>
+        <input type="range" id="sev-min" min="0" max="100" value="0" step="1" aria-label="Indice de gravité minimum" />
+      </div>
+      <div class="range-row">
+        <label for="prox-min">Proximité intergroupes ≥ <b id="prox-val">0</b></label>
+        <input type="range" id="prox-min" min="0" max="100" value="0" step="1" aria-label="Proximité intergroupes minimum" />
+      </div>
+    </div>
+
+    <fieldset class="fieldset" style="border:0;padding:0;margin-bottom:20px;">
+      <legend class="legend">Niveau de preuve des liens</legend>
+      <div class="evidence-pills" role="group" aria-label="Niveaux de preuve">
+        <button id="ev-A" aria-pressed="true" title="A — décisions, condamnations, programmes officiels">A</button>
+        <button id="ev-B" aria-pressed="true" title="B — presse établie, contexte documenté">B</button>
+        <button id="ev-C" aria-pressed="true" title="C — proximité de répertoire / inférence de cartographie">C</button>
+      </div>
+      <p style="font-size:10px;color:var(--ink-faint);font-family:var(--mono);margin:8px 0 0;line-height:1.4;">A = preuve forte · B = presse/contexte · C = inférence / proximité de répertoire</p>
+    </fieldset>
+
+    <div class="fieldset">
+      <span class="legend">Familles (couleur + forme)</span>
+      <div id="kind-toggles"></div>
+    </div>
+
+    <div class="fieldset">
+      <label class="toggle-row"><input type="checkbox" id="toggle-edge-labels" /> Étiquettes des liens</label>
+      <label class="toggle-row"><input type="checkbox" id="toggle-unsourced" checked /> Afficher liens non sourcés / heuristiques</label>
+    </div>
+
+    <button class="mini-btn" id="reset-filters">↺ Réinitialiser les filtres</button>
+  </aside>
+
+  <!-- ========== GRAPH ========== -->
+  <main class="graph" aria-label="Graphe interactif">
+    <div class="graph-overlay-tl">
+      <div><span class="tick">FIG. 01</span> — Réseau force-directed · sources ouvertes 2010–2026</div>
+      <div>Taille = gravité · Anneau = proximité intergroupes</div>
+      <div id="mode-readout">Mode : écosystème (intégralité du champ)</div>
+    </div>
+    <div class="isolates-panel" aria-label="Nœuds contextuels sans lien documenté">
+      <div class="isolates-title">Nœuds contextuels sans lien documenté</div>
+      <div class="isolates-note">Présents dans le corpus, exclus du réseau principal pour éviter de suggérer une relation non sourcée.</div>
+      <div id="isolates-list"></div>
+    </div>
+    <svg id="graph-svg" role="application" aria-label="Graphe force-directed des organisations et événements. Utilisez Tab pour parcourir les nœuds, Entrée pour ouvrir le détail."></svg>
+    <div class="zoom-ctrls" role="group" aria-label="Zoom">
+      <button id="zoom-in" aria-label="Zoom avant">+</button>
+      <button id="zoom-out" aria-label="Zoom arrière">−</button>
+      <button id="zoom-reset" aria-label="Réinitialiser la vue" title="Ajuster">⊡</button>
+    </div>
+  </main>
+
+  <!-- ========== RIGHT : DETAIL / LEGENDE ========== -->
+  <aside class="right" aria-label="Détail">
+    <h2 class="panel-title">Fiche détail</h2>
+    <div id="detail">
+      <div class="detail-empty">
+        Cliquez sur un nœud pour afficher sa fiche : famille, indices, interprétation, avertissements et sources cliquables.<br><br>
+        Survolez ou cliquez un lien pour voir son type, son niveau de preuve et ses sources.<br><br>
+        <span style="color:var(--alert-2)">Rappel : les indices sont analytiques. Proximité ≠ culpabilité ; indice de gravité ≠ qualification pénale.</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========== FOOTER : LEGENDE METHODE ========== -->
+  <footer class="foot">
+    <span class="legend-item"><span class="dot" style="background:var(--c-inst)"></span>Gauche instit. / coalitions</span>
+    <span class="legend-item"><span class="dot" style="background:var(--c-synd)"></span>Syndicats</span>
+    <span class="legend-item"><span class="dot" style="background:var(--c-eco)"></span>Écologie</span>
+    <span class="legend-item"><span class="dot" style="background:var(--c-antifa)"></span>Antifascisme radical</span>
+    <span class="legend-item"><span class="dot" style="background:var(--c-auto)"></span>Autonome / sabotage</span>
+    <span class="legend-item"><span class="dot" style="background:var(--c-event)"></span>Événements / dossiers</span>
+    <span class="legend-item"><span class="dot" style="background:var(--c-inter);border-color:#000"></span>Intergroupes</span>
+    <span class="foot-spacer"></span>
+    <span class="disclaim">Indices analytiques, non judiciaires · proximité ≠ culpabilité · présomption d'innocence</span>
+    <button class="method-link" id="open-method">Méthode &amp; barèmes ▸</button>
+  </footer>
+</div>
+
+<!-- tooltip -->
+<div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
+
+<!-- ========== MODAL METHODE ========== -->
+<div class="modal-backdrop" id="method-modal" role="dialog" aria-modal="true" aria-labelledby="method-title">
+  <div class="modal">
+    <button class="close-x" id="close-method" aria-label="Fermer">×</button>
+    <h2 id="method-title">Méthode, barèmes &amp; avertissements</h2>
+    <p id="method-scope"></p>
+
+    <div class="disclaim-box">
+      <p><strong>Lecture juridique impérative.</strong> Les scores présentés sont des <strong>indices analytiques</strong> construits à partir de sources ouvertes. Ils ne constituent ni une qualification pénale, ni un jugement de culpabilité.</p>
+      <p>Aucun parti institutionnel ni « la gauche » dans son ensemble n'est présenté comme violent. La grande majorité des nœuds relèvent d'une activité politique, syndicale ou associative légale.</p>
+      <p>La <strong>proximité avec un intergroupe ≠ culpabilité</strong>. L'<strong>indice de gravité ≠ qualification pénale</strong>. Pour toute procédure en cours (ex. nœuds « procédure en cours »), la <strong>présomption d'innocence</strong> s'applique pleinement.</p>
+      <p>Les liens dépourvus de source dans ce corpus sont signalés comme <strong>« inférence de cartographie / non sourcé »</strong> et affichés avec une force visuelle réduite.</p>
+    </div>
+
+    <h3>Indice de gravité (severity)</h3>
+    <p id="method-note"></p>
+    <table class="scale-table" id="sev-table"></table>
+
+    <h3>Proximité avec les intergroupes (intergroup_proximity)</h3>
+    <table class="scale-table" id="prox-table"></table>
+
+    <h3>Niveaux de preuve des liens</h3>
+    <table class="scale-table">
+      <tr><td>A</td><td>Preuve forte : décision administrative/judiciaire, condamnation, dissolution confirmée, programme ou document officiel.</td></tr>
+      <tr><td>B</td><td>Presse établie / contexte documenté ; lien attesté mais sans qualification définitive.</td></tr>
+      <tr><td>C</td><td>Inférence de cartographie : proximité de répertoire, de champ idéologique ou héritage militant ; <em>non</em> affiliation organisationnelle prouvée.</td></tr>
+    </table>
+
+    <h3>Encodage visuel</h3>
+    <p>Taille du nœud = indice de gravité. Épaisseur de l'anneau/halo = proximité avec les intergroupes. Couleur + pictogramme = famille/bloc (la couleur n'est jamais le seul signal : chaque famille a aussi une forme). En « Vue risques documentés », les nœuds de faible gravité et les liens non sourcés sont atténués sans être supprimés.</p>
+
+    <h3>Sources du corpus</h3>
+    <ul class="src-list" id="method-sources"></ul>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script data-pplx-inline-edit>
+(function () {
+  if (window === window.top) return;
+
+  const allowedParentOrigins = ["https://www.perplexity.ai","https://perplexity.ai","https://testing.perplexity.ai","https://staging.perplexity.ai","https://*.preview.i.perplexity.ai","http://localhost:3000","http://127.0.0.1:3000","http://localhost:5173","http://127.0.0.1:5173"];
+  const MAX_FONT_BYTES = 500 * 1024;
+  const MAX_TOTAL_FONT_BYTES = 2 * 1024 * 1024;
+  let scrollForwarding = false;
+  let scrollRaf = 0;
+  let trustedTopOrigin = null;
+
+  // Allow entries like "https://*.preview.i.perplexity.ai" — the wildcard
+  // matches a single DNS label (no dots), so "https://*.foo" cannot stretch
+  // across multiple labels.
+  function matchesAllowedOrigin(origin) {
+    if (!origin) return false;
+    for (const entry of allowedParentOrigins) {
+      if (!entry.includes("*")) {
+        if (entry === origin) return true;
+        continue;
+      }
+      const pattern = new RegExp(
+        "^" +
+          entry.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^.]+") +
+          "$",
+      );
+      if (pattern.test(origin)) return true;
+    }
+    return false;
+  }
+
+  // Trust decision: when the sender is same-origin-visible (event.origin is a
+  // real origin like https://www.perplexity.ai) we trust event.origin directly.
+  // When event.origin is "null" (opaque broker srcdoc), we fall back to the
+  // broker's stamped `parentOrigin` to identify the top window. The fallback
+  // is claim-only — we rely on the browser's native `targetOrigin` enforcement
+  // on the response path (see postToTrustedTop) to ensure replies can't be
+  // delivered to anyone but the actual top window of that claimed origin.
+  function getTrustedParentOrigin(event) {
+    const forwardedParentOrigin =
+      typeof event.data.parentOrigin === "string" ? event.data.parentOrigin : null;
+    const parentOrigin = event.origin === "null" ? forwardedParentOrigin : event.origin;
+    return matchesAllowedOrigin(parentOrigin) ? parentOrigin : null;
+  }
+
+  // All responses go to window.top with targetOrigin = the allowlisted origin.
+  // An attacker that iframes us inside their own null-origin broker can claim
+  // any parentOrigin they like, but the browser will drop the reply whenever
+  // the real top's origin doesn't match — so the screenshot never leaves.
+  function postToTrustedTop(message) {
+    if (!trustedTopOrigin) return;
+    try {
+      window.top.postMessage(message, trustedTopOrigin);
+    } catch (_error) {}
+  }
+
+  function inlineAll(original, clone) {
+    if (original.nodeType !== 1 || clone.nodeType !== 1) return;
+
+    try {
+      const computedStyle = getComputedStyle(original);
+      // cssText on a computed style is the serialized declaration in modern
+      // Chromium/Safari — a single read beats enumerating ~400 longhand
+      // properties. Firefox returns "" here, so we fall back on empty.
+      const serialized = computedStyle.cssText;
+      if (serialized) {
+        clone.style.cssText = serialized;
+      } else {
+        const parts = new Array(computedStyle.length);
+        for (let index = 0; index < computedStyle.length; index += 1) {
+          const property = computedStyle[index];
+          parts[index] = `${property}:${computedStyle.getPropertyValue(property)};`;
+        }
+        clone.style.cssText = parts.join("");
+      }
+    } catch (_error) {}
+
+    const originalChildren = original.children;
+    const clonedChildren = clone.children;
+    for (
+      let index = 0;
+      index < originalChildren.length && index < clonedChildren.length;
+      index += 1
+    ) {
+      inlineAll(originalChildren[index], clonedChildren[index]);
+    }
+  }
+
+  function extractFontUrl(srcValue) {
+    const matches = [
+      ...srcValue.matchAll(
+        /url\(["']?([^"')]+)["']?\)(?:\s*format\(["']?([^"')]+)["']?\))?/gi,
+      ),
+    ];
+    if (matches.length === 0) return null;
+    const woff2 = matches.find((m) => m[2] && m[2].toLowerCase().includes("woff2"));
+    if (woff2) return woff2[1];
+    const woff = matches.find((m) => m[2] && m[2].toLowerCase().includes("woff"));
+    if (woff) return woff[1];
+    return matches[0][1];
+  }
+
+  // Cache resolved font URL -> data URI across captures. Fonts on a page
+  // essentially never change, and a batch run emits multiple captures back to
+  // back — without this we'd refetch + re-base64 every time.
+  const fontDataUriCache = new Map();
+  const SRC_DECLARATION_RE = /src\s*:\s*[^;}]+/i;
+
+  async function fetchAsDataUri(url) {
+    if (fontDataUriCache.has(url)) return fontDataUriCache.get(url);
+    let dataUri = null;
+    try {
+      const response = await fetch(url, { mode: "cors", credentials: "omit" });
+      if (response.ok) {
+        const blob = await response.blob();
+        if (blob.size <= MAX_FONT_BYTES) {
+          dataUri = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () =>
+              resolve(typeof reader.result === "string" ? reader.result : null);
+            reader.onerror = () => resolve(null);
+            reader.readAsDataURL(blob);
+          });
+        }
+      }
+    } catch (_error) {
+      dataUri = null;
+    }
+    fontDataUriCache.set(url, dataUri);
+    return dataUri;
+  }
+
+  function collectFontFaceRuleTexts() {
+    const rules = [];
+    for (const sheet of document.styleSheets) {
+      let cssRules;
+      try {
+        cssRules = sheet.cssRules;
+      } catch (_error) {
+        continue;
+      }
+      if (!cssRules) continue;
+      for (const rule of cssRules) {
+        const cssText = rule.cssText || "";
+        if (cssText.startsWith("@font-face")) rules.push(cssText);
+      }
+    }
+    return rules;
+  }
+
+  async function buildInlinedFontCss() {
+    const ruleTexts = collectFontFaceRuleTexts();
+    if (ruleTexts.length === 0) return null;
+
+    const resolved = ruleTexts.map((cssText) => {
+      if (!SRC_DECLARATION_RE.test(cssText)) return null;
+      const srcMatch = cssText.match(/src\s*:\s*([^;}]+)[;}]/i);
+      if (!srcMatch) return null;
+      const url = extractFontUrl(srcMatch[1]);
+      if (!url) return null;
+      try {
+        return { cssText, url: new URL(url, document.baseURI).href };
+      } catch (_error) {
+        return null;
+      }
+    });
+
+    const dataUris = await Promise.all(
+      resolved.map((entry) => (entry ? fetchAsDataUri(entry.url) : Promise.resolve(null))),
+    );
+
+    const inlined = [];
+    let totalBytes = 0;
+    for (let index = 0; index < resolved.length; index += 1) {
+      const entry = resolved[index];
+      const dataUri = dataUris[index];
+      if (!entry || !dataUri) continue;
+      const approxBytes = dataUri.length * 0.75;
+      if (totalBytes + approxBytes > MAX_TOTAL_FONT_BYTES) break;
+      totalBytes += approxBytes;
+      inlined.push(entry.cssText.replace(SRC_DECLARATION_RE, `src: url("${dataUri}")`));
+    }
+    return inlined.length > 0 ? inlined.join("\n") : null;
+  }
+
+  function stripExternal(clone) {
+    const images = clone.querySelectorAll("img");
+    for (let index = 0; index < images.length; index += 1) {
+      const src = images[index].getAttribute("src");
+      if (src && !src.startsWith("data:")) images[index].removeAttribute("src");
+    }
+
+    const elements = clone.querySelectorAll("*");
+    for (let index = 0; index < elements.length; index += 1) {
+      const style = elements[index].style.cssText;
+      if (style && style.includes("url(")) {
+        elements[index].style.cssText = style.replace(
+          /url\(["']?(?!data:)[^)"']*["']?\)/gi,
+          "none",
+        );
+      }
+    }
+  }
+
+  function emitScroll() {
+    scrollRaf = 0;
+    if (!scrollForwarding) return;
+    postToTrustedTop({
+      type: "INLINE_EDIT_SCROLL",
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+    });
+  }
+
+  window.addEventListener(
+    "scroll",
+    function () {
+      if (!scrollForwarding || scrollRaf) return;
+      scrollRaf = requestAnimationFrame(emitScroll);
+    },
+    { passive: true, capture: true },
+  );
+
+  async function handleCaptureRequest(event) {
+    const requestId = event.data.requestId;
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    function postResult(dataUrl) {
+      postToTrustedTop({
+        type: "INLINE_EDIT_SCREENSHOT_RESULT",
+        requestId,
+        dataUrl,
+        scrollX,
+        scrollY,
+      });
+    }
+
+    try {
+      // Wait for any pending web fonts to resolve so both inline metrics and
+      // the @font-face inlining below see the same loaded faces.
+      if (document.fonts && document.fonts.ready) {
+        try {
+          await document.fonts.ready;
+        } catch (_error) {}
+      }
+
+      const clone = document.documentElement.cloneNode(true);
+      inlineAll(document.documentElement, clone);
+
+      const removedNodes = clone.querySelectorAll("script,link[rel=\"stylesheet\"],style");
+      for (let index = 0; index < removedNodes.length; index += 1) {
+        removedNodes[index].remove();
+      }
+
+      stripExternal(clone);
+
+      // Re-embed web fonts as data-URI @font-face rules so the SVG rasterizer
+      // can resolve them — external font URLs aren't fetched during
+      // foreignObject rendering, which would otherwise force a fallback face
+      // and change text metrics.
+      const inlinedFontCss = await buildInlinedFontCss();
+      if (inlinedFontCss) {
+        const styleEl = document.createElement("style");
+        styleEl.textContent = inlinedFontCss;
+        const head = clone.querySelector("head");
+        if (head) head.appendChild(styleEl);
+        else clone.insertBefore(styleEl, clone.firstChild);
+      }
+
+      const html = new XMLSerializer().serializeToString(clone);
+      const svg =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
+        '<foreignObject width="100%" height="100%">' +
+        `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;overflow:hidden">` +
+        `<div style="position:relative;left:-${scrollX}px;top:-${scrollY}px">` +
+        html +
+        "</div></div></foreignObject></svg>";
+      const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      const image = new Image();
+      image.onload = function () {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext("2d").drawImage(image, 0, 0);
+        postResult(canvas.toDataURL("image/png"));
+      };
+      image.onerror = function () {
+        postResult(null);
+      };
+      image.src = svgUrl;
+    } catch (_error) {
+      postResult(null);
+    }
+  }
+
+  window.addEventListener("message", function (event) {
+    if (!event.data) return;
+    // Only accept messages from the direct parent frame. Blocks sibling /
+    // unrelated-window postMessage senders that could otherwise reach us.
+    if (event.source !== window.parent) return;
+
+    const trustedParentOrigin = getTrustedParentOrigin(event);
+    if (!trustedParentOrigin) return;
+    trustedTopOrigin = trustedParentOrigin;
+
+    if (event.data.type === "INLINE_EDIT_SCROLL_START") {
+      scrollForwarding = true;
+      emitScroll();
+      return;
+    }
+
+    if (event.data.type === "INLINE_EDIT_SCROLL_STOP") {
+      scrollForwarding = false;
+      if (scrollRaf) cancelAnimationFrame(scrollRaf);
+      scrollRaf = 0;
+      return;
+    }
+
+    if (event.data.type !== "INLINE_EDIT_CAPTURE_REQUEST") return;
+
+    handleCaptureRequest(event);
+  });
+})();
+
+
+</script></body>
+</html>
