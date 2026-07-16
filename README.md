@@ -1,5 +1,7 @@
 # Cartographie critique — Écosystème gauche, intergroupes & conflictualité documentée
 
+Page en ligne : https://bizc0m.github.io/CARTO-EG/
+
 Application HTML interactive (graphe force-directed D3) bâtie sur
 `gauche-ecosysteme-intergroupes-v1.json`. Style « Bureau d'Études / carte
 systémique » : fond noir + grille, champs signalétiques jaunes, accents rouges
